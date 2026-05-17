@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Canvas Vision</title>
+    <link rel="icon" type="image/svg+xml" href="./static/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./static/styles.css">
+</head>
+<body data-style="aurora">
+    <div class="backdrop-grid" aria-hidden="true"></div>
+    <div class="backdrop-orb orb-a" aria-hidden="true"></div>
+    <div class="backdrop-orb orb-b" aria-hidden="true"></div>
+    <div class="backdrop-orb orb-c" aria-hidden="true"></div>
+
+    <main class="workspace-shell">
+        <header class="topbar glass-card">
+            <div class="brand-lockup">
+                <span class="brand-badge">NCV</span>
+                <div>
+                    <p class="eyebrow">Gemini-inspired creative workspace</p>
+                    <h1>Neon Canvas Vision</h1>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <span class="pill status-pill" id="modelStatus">Menyiapkan runtime vision...</span>
+                <button class="ghost-button" type="button" data-command="start-camera">Start camera</button>
+            </div>
+        </header>
+
+        <section class="workspace-grid">
+            <aside class="panel column-left">
+                <section class="glass-card section-card intro-card">
+                    <p class="eyebrow">Vision brief</p>
+                    <h2>Deteksi objek, tangan, dan wajah dalam satu kanvas kerja real-time.</h2>
+                    <p class="supporting-copy">Ruang kerja ini dirancang seperti creative canvas modern: fokus pada preview besar, panel keputusan yang jelas, dan kontrol yang terasa cepat. Seluruh inferensi berjalan langsung di browser agar ringan saat dipublikasikan ke GitHub Pages.</p>
+                </section>
+
+                <section class="glass-card section-card prompt-card">
+                    <div class="section-heading">
+                        <div>
+                            <p class="mini-label">Observation preset</p>
+                            <strong>Pilih fokus pengamatan</strong>
+                        </div>
+                        <span class="pill subtle-pill" id="modeLabel">Hybrid mode</span>
+                    </div>
+                    <div class="segmented-control" id="modePicker">
+                        <button class="segment-button is-active" type="button" data-mode="hybrid">Hybrid</button>
+                        <button class="segment-button" type="button" data-mode="objects">Objects</button>
+                        <button class="segment-button" type="button" data-mode="hands">Hands</button>
+                        <button class="segment-button" type="button" data-mode="face">Face mesh</button>
+                    </div>
+                    <div class="chip-row">
+                        <button class="chip-button" type="button" data-command="scan-all">Scan all</button>
+                        <button class="chip-button" type="button" data-command="scan-objects">Object pass</button>
+                        <button class="chip-button" type="button" data-command="scan-hands">Gesture focus</button>
+                        <button class="chip-button" type="button" data-command="scan-face">Face contour</button>
+                    </div>
+                </section>
+
+                <section class="stats-grid">
+                    <article class="glass-card stat-card accent-cyan">
+                        <p class="mini-label">Objects</p>
+                        <strong id="objectsStat">0</strong>
+                        <span>kotak terdeteksi</span>
+                    </article>
+                    <article class="glass-card stat-card accent-magenta">
+                        <p class="mini-label">Hands</p>
+                        <strong id="handsStat">0</strong>
+                        <span>landmark aktif</span>
+                    </article>
+                    <article class="glass-card stat-card accent-blue">
+                        <p class="mini-label">Faces</p>
+                        <strong id="facesStat">0</strong>
+                        <span>mesh dirender</span>
+                    </article>
+                    <article class="glass-card stat-card accent-gold">
+                        <p class="mini-label">Top object</p>
+                        <strong id="topObjectStat">Belum ada</strong>
+                        <span>confidence tertinggi</span>
+                    </article>
+                </section>
+
+                <section class="glass-card section-card log-card">
+                    <div class="section-heading">
+                        <div>
+                            <p class="mini-label">Live activity</p>
+                            <strong>Apa yang sedang terjadi</strong>
+                        </div>
+                        <span class="pill subtle-pill" id="cameraBadge">Camera offline</span>
+                    </div>
+                    <ul class="event-log" id="eventLog"></ul>
+                </section>
+            </aside>
+
+            <section class="stage-column">
+                <section class="glass-card stage-card">
+                    <div class="section-heading stage-heading">
+                        <div>
+                            <p class="mini-label">Primary canvas</p>
+                            <strong>Realtime scene renderer</strong>
+                        </div>
+                        <div class="stage-pills">
+                            <span class="pill subtle-pill" id="fpsBadge">0 FPS</span>
+                            <span class="pill subtle-pill" id="focusBadge">No target</span>
+                        </div>
+                    </div>
+                    <div class="stage-viewport is-mirrored" id="stageViewport">
+                        <video id="video" autoplay muted></video>
+                        <canvas id="overlay"></canvas>
+                        <div class="stage-ornament orbit orbit-a" aria-hidden="true"></div>
+                        <div class="stage-ornament orbit orbit-b" aria-hidden="true"></div>
+                        <div class="stage-ornament orbit orbit-c" aria-hidden="true"></div>
+                        <div class="stage-guide guide-horizontal" aria-hidden="true"></div>
+                        <div class="stage-guide guide-vertical" aria-hidden="true"></div>
+                        <div class="scanline" aria-hidden="true"></div>
+                        <div class="stage-placeholder" id="stagePlaceholder">
+                            <p class="mini-label">Vision feed</p>
+                            <h3>Izinkan kamera untuk memulai pemindaian.</h3>
+                            <p>Mode real-time diproses di browser. Itu membuat GitHub Pages cukup menyajikan file statis tanpa backend aktif di production.</p>
+                        </div>
+                        <div class="stage-footer-bar">
+                            <button class="quick-action" type="button" data-command="scan-all">Hybrid sweep</button>
+                            <button class="quick-action" type="button" data-command="scan-objects">Object finder</button>
+                            <button class="quick-action" type="button" data-command="scan-hands">Gesture map</button>
+                            <button class="quick-action" type="button" data-command="scan-face">Face mesh</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="insight-ribbon">
+                    <article class="glass-card ribbon-card">
+                        <p class="mini-label">Pipeline</p>
+                        <strong id="pipelineCopy">Hybrid object + landmarks</strong>
+                        <span>Satu loop render, tiga model vision.</span>
+                    </article>
+                    <article class="glass-card ribbon-card">
+                        <p class="mini-label">Latency</p>
+                        <strong id="latencyCopy">Menunggu frame pertama</strong>
+                        <span>Fokus pada feedback visual instan.</span>
+                    </article>
+                    <article class="glass-card ribbon-card">
+                        <p class="mini-label">Deployment fit</p>
+                        <strong id="deployCopy">GitHub Pages-ready</strong>
+                        <span>Static hosting, compute di perangkat user.</span>
+                    </article>
+                </section>
+            </section>
+
+            <aside class="panel column-right">
+                <section class="glass-card section-card controls-card">
+                    <div class="section-heading">
+                        <div>
+                            <p class="mini-label">Control stack</p>
+                            <strong>Tuning workspace</strong>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="group-label">Session</label>
+                        <div class="button-row">
+                            <button class="solid-button" type="button" data-command="start-camera">Start</button>
+                            <button class="ghost-button" type="button" data-command="stop-camera">Stop</button>
+                            <button class="ghost-button" type="button" data-command="capture-frame">Capture</button>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="group-label" for="cameraSelect">Camera source</label>
+                        <select id="cameraSelect" class="surface-input">
+                            <option value="">Default camera</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-inline">
+                            <label class="group-label" for="confidenceSlider">Object confidence</label>
+                            <span class="mono-value" id="confidenceValue">40%</span>
+                        </div>
+                        <input id="confidenceSlider" type="range" min="20" max="90" step="1" value="40">
+                    </div>
+
+                    <div class="control-group">
+                        <label class="group-label">Visual style</label>
+                        <div class="palette-row">
+                            <button class="palette-button is-active" type="button" data-style="aurora">Aurora</button>
+                            <button class="palette-button" type="button" data-style="infrared">Infrared</button>
+                            <button class="palette-button" type="button" data-style="tidal">Tidal</button>
+                        </div>
+                    </div>
+
+                    <div class="control-group toggle-group">
+                        <label class="toggle-row" for="mirrorToggle">
+                            <span>
+                                <span class="group-label">Mirror preview</span>
+                                <small>Cocok untuk kamera depan.</small>
+                            </span>
+                            <input id="mirrorToggle" type="checkbox" checked>
+                        </label>
+                    </div>
+                </section>
+
+                <section class="glass-card section-card deployment-card">
+                    <p class="mini-label">Deployment note</p>
+                    <h3>Siap di-host di GitHub</h3>
+                    <p>Arsitektur ini dibuat agar GitHub Pages cukup menyajikan file statis. Beban inferensi tetap berada di browser, sehingga pengalaman realtime tetap responsif di desktop maupun mobile.</p>
+                </section>
+
+                <section class="glass-card section-card diagnostics-card">
+                    <p class="mini-label">Diagnostics</p>
+                    <ul class="diagnostic-list">
+                        <li><span>Model runtime</span><strong id="modelHealth">Loading</strong></li>
+                        <li><span>Camera</span><strong id="cameraHealth">Offline</strong></li>
+                        <li><span>Mode</span><strong id="modeHealth">Hybrid</strong></li>
+                        <li><span>Renderer</span><strong id="rendererHealth">Waiting</strong></li>
+                    </ul>
+                </section>
+            </aside>
+        </section>
+    </main>
+
+    <script type="module" src="./static/app.js"></script>
+</body>
+</html>
